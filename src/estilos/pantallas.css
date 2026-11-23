@@ -577,10 +577,27 @@
 /* --- Ranking: top 20 en dos columnas para que quepa a 1366×768 ------------- */
 
 /* Menos aire abajo y filas de 40 px: así el top 20 entra entero en 768 px de alto.
-   El pie va dentro del margen inferior de 24 px, fuera del flujo: no suma alto.
-   Línea de ~15 px pegada abajo: deja libres los 8 px de sombra de la tarjeta. */
-.ranking .pantalla__contenido { padding-bottom: 24px; gap: 20px; }
-.ranking__creditos { position: absolute; left: 32px; right: 32px; bottom: 1px; }
+   Pie: la columna mide como mínimo la pantalla y el pie va anclado a su borde
+   inferior, dentro del margen de abajo y fuera del flujo. Con lista corta queda
+   al fondo de la pantalla; con lista larga, justo después de la tarjeta, sin
+   sumar alto. Letra como la de la portada: 12 px × la escala del lienzo
+   1366×768 (nunca menos de 12 px). Margen de abajo = línea + 8 px de sombra
+   + 2 px de aire; a 1366×768 son 24 px, los de siempre. */
+.ranking .pantalla__contenido {
+  --creditos-letra: max(12px, min(100vw * 12 / 1366, 100vh * 12 / 768));
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: calc(var(--creditos-letra) * 1.2 + 10px);
+  gap: 20px;
+}
+.ranking__creditos {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 0;
+  font-size: var(--creditos-letra);
+  opacity: 0.8;
+}
 .ranking__apodo { display: flex; align-items: center; gap: 14px; font-size: 20px; color: var(--blanco); }
 .ranking__apodo strong { font-weight: 800; }
 .ranking__cambiar {
@@ -757,7 +774,8 @@
 
 /* Estrecho: la línea puede partirse en dos; vuelve al flujo para no pisar la tarjeta. */
 @media (max-width: 1200px) {
-  .ranking__creditos { position: static; }
+  .ranking .pantalla__contenido { padding-bottom: 24px; }
+  .ranking__creditos { position: static; margin-top: auto; }
 }
 
 @media (max-width: 560px) {
