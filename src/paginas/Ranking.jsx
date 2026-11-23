@@ -189,7 +189,7 @@ export default function Ranking({ juego = 'verb_pop' }) {
         )}
       </section>
       )}
-      <Creditos compacto className="ranking__creditos" />
+      <Creditos className="ranking__creditos" />
     </PantallaMundo>
   )
 }

@@ -154,8 +154,8 @@
 
 /* Menú: cuatro fichas de 292×280. Usan .tesela para el relieve, el foco y :active. */
 .inicio__menu { position: absolute; left: 63px; top: 350px; width: 1240px; display: flex; gap: 24px; }
-/* Créditos sobre la arena, bajo las fichas (que acaban en y = 640). */
-.inicio__creditos { position: absolute; left: 0; right: 0; bottom: 18px; color: var(--tinta); }
+/* Créditos sobre la arena, pegados al borde inferior del lienzo. */
+.inicio__creditos { position: absolute; left: 0; right: 0; bottom: 6px; color: var(--tinta); }
 .ficha-inicio {
   flex-direction: column;
   align-items: stretch;
@@ -576,10 +576,11 @@
 
 /* --- Ranking: top 20 en dos columnas para que quepa a 1366×768 ------------- */
 
-/* Menos aire abajo y filas de 40 px: así el top 20 entra entero en 768 px de alto. */
-/* El pie va en el hueco inferior, fuera del flujo: solo suma 8 px al alto. */
-.ranking .pantalla__contenido { padding-bottom: 32px; gap: 20px; }
-.ranking__creditos { position: absolute; left: 32px; right: 32px; bottom: 8px; }
+/* Menos aire abajo y filas de 40 px: así el top 20 entra entero en 768 px de alto.
+   El pie va dentro del margen inferior de 24 px, fuera del flujo: no suma alto.
+   Línea de ~15 px pegada abajo: deja libres los 8 px de sombra de la tarjeta. */
+.ranking .pantalla__contenido { padding-bottom: 24px; gap: 20px; }
+.ranking__creditos { position: absolute; left: 32px; right: 32px; bottom: 1px; }
 .ranking__apodo { display: flex; align-items: center; gap: 14px; font-size: 20px; color: var(--blanco); }
 .ranking__apodo strong { font-weight: 800; }
 .ranking__cambiar {
@@ -750,14 +751,12 @@
   .fila-ranking__puesto { width: 40px; height: 40px; border-radius: 20px; font-size: 22px; }
   .lista-ranking__columna { gap: 5px; }
   .ranking__linea { font-size: 26px; }
-  .ranking__creditos { font-size: 17px; }
   .selector-apodo__vista { font-size: 44px; }
   .selector-apodo__pieza { min-height: 64px; font-size: 26px; border-radius: 32px; }
 }
 
-/* Estrecho: la línea compacta se parte; vuelve al flujo para no pisar la tarjeta. */
+/* Estrecho: la línea puede partirse en dos; vuelve al flujo para no pisar la tarjeta. */
 @media (max-width: 1200px) {
-  .ranking .pantalla__contenido { padding-bottom: 24px; }
   .ranking__creditos { position: static; }
 }
 

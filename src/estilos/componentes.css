@@ -281,16 +281,16 @@
 
 /* --- Créditos (portada y Ranking) ------------------------------------------ */
 
-.creditos { text-align: center; font-size: 16px; line-height: 1.35; }
-.creditos__linea { margin: 0; }
+/* Discretos: 12 px y color del texto del mundo al 70 % (el logo, igual). */
+.creditos { text-align: center; font-size: 12px; line-height: 1.2; opacity: 0.7; }
+.creditos__linea { margin: 0; text-wrap: balance; }
 .creditos__logo {
   display: inline-block;
-  width: 1.25em;
-  height: 1.25em;
+  width: 1.1em;
+  height: 1.1em;
   margin-right: 0.4em;
-  vertical-align: -0.28em;
+  vertical-align: -0.2em;
 }
-.creditos--compacto { font-size: 14px; }
 
 /* --- Movimiento: todo apagado con reduced-motion --------------------------- */
 
