@@ -201,6 +201,13 @@ export const textos = {
     mimicaPronto: 'Mímica · coming soon',
   },
 
+  // Pie de la portada y del Ranking. La versión llega de package.json ("1.0.0" → "v1.0").
+  creditos: {
+    linea1: (version) => `Verb Arcade v${version.split('.').slice(0, 2).join('.')} · Nov 2026 · By Begg`,
+    linea2: 'Free for every student who wants to use it and learn the main English verbs.',
+    linea3: 'All rights reserved.',
+  },
+
   cartas: {
     total: (x, total) => `${x}/${total}`,
     bloqueada: 'Carta bloqueada',
