@@ -279,6 +279,19 @@
   font-size: 20px;
 }
 
+/* --- Créditos (portada y Ranking) ------------------------------------------ */
+
+.creditos { text-align: center; font-size: 16px; line-height: 1.35; }
+.creditos__linea { margin: 0; }
+.creditos__logo {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  margin-right: 0.4em;
+  vertical-align: -0.28em;
+}
+.creditos--compacto { font-size: 14px; }
+
 /* --- Movimiento: todo apagado con reduced-motion --------------------------- */
 
 @media (prefers-reduced-motion: reduce) {

@@ -7,6 +7,7 @@ import { Chip } from '../componentes/Piezas.jsx'
 import { CuerpoRanking } from '../componentes/ranking/CuerpoRanking.js'
 import { SelectorApodo } from '../componentes/ranking/SelectorApodo.js'
 import { CARGANDO, VISTA, cargarVista } from '../componentes/ranking/estado.js'
+import Creditos from '../componentes/Creditos.jsx'
 
 const r = textos.ranking
 
@@ -188,6 +189,7 @@ export default function Ranking({ juego = 'verb_pop' }) {
         )}
       </section>
       )}
+      <Creditos compacto className="ranking__creditos" />
     </PantallaMundo>
   )
 }

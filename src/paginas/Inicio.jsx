@@ -6,6 +6,7 @@ import { progresoDe, contarDesbloqueadas } from '../motor/estudio.js'
 import { semanaISO, numeroDeSemana, mundoDeLaSemana, diasHastaElLunes } from '../motor/semana.js'
 import Escenario from '../componentes/Escenario.jsx'
 import { FichaMenu, Barra, TopRanking } from '../componentes/FichasInicio.jsx'
+import Creditos from '../componentes/Creditos.jsx'
 
 // Portada fija en Reef (mundo 2), como diseno/referencia-home-reef.html.
 // El mundo de la semana se enseña en /reto y en la ficha Challenge.
@@ -139,6 +140,8 @@ export default function Inicio() {
             <TopRanking filas={lider.filas} vacio={lider.vacio} />
           </FichaMenu>
         </nav>
+
+        <Creditos className="inicio__creditos" />
       </main>
     </Escenario>
   )
