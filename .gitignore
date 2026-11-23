@@ -9,3 +9,9 @@ Thumbs.db
 
 # Copia original del paquete; la que usa el juego es src/contenido/verbos.json
 /verbos.json
+
+# Lista de verbos para que la revise Henar: se queda fuera del repo.
+diseno/lista-verbos-henar.html
+diseno/lista-verbos-henar.xlsx
+# Temporales de Office (los crea Excel al abrir un archivo).
+~$*
