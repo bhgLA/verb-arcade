@@ -7,6 +7,7 @@ import {
   crearPreguntaEstudio,
   registrarRespuesta,
   contarDesbloqueadas,
+  avanceDelMundo,
   pistaDe,
 } from '../motor/estudio.js'
 import { PantallaMundo, BarraSuperior } from '../componentes/Pantalla.jsx'
@@ -101,7 +102,7 @@ export default function SesionEstudio({ mundo }) {
         derecha={
           <div className="sesion__cartas">
             <span>{textos.estudio.cartasDelMundo(hechas, delMundo.length)}</span>
-            <Medidor valor={hechas / delMundo.length} etiqueta={textos.nav.cartas} ancho={200} />
+            <Medidor valor={avanceDelMundo(progreso, delMundo)} etiqueta={textos.nav.cartas} ancho={200} />
           </div>
         }
       />

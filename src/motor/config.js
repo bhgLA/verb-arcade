@@ -26,6 +26,10 @@ export const MINIMO_POOL = 4
 // Modo estudio: aciertos acumulados (no seguidos) que desbloquean la carta.
 export const ACIERTOS_PARA_CARTA = 3
 
+// Modo estudio: verbos pendientes que se practican a la vez. Con pocos, las cartas
+// van saliendo una a una en lugar de todas juntas al final.
+export const VERBOS_EN_FOCO = 3
+
 // Tipos de pregunta del modo estudio. Mímica solo si el verbo se puede mimar.
 export const TIPOS_ESTUDIO = ['pasado', 'participio', 'significado', 'mimica']
 

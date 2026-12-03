@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Enlace } from '../rutas.jsx'
 import { textos } from '../textos.js'
 import { verbos, leerProgreso } from '../datos/index.js'
-import { contarDesbloqueadas } from '../motor/estudio.js'
+import { contarDesbloqueadas, avanceDelMundo } from '../motor/estudio.js'
 import { PantallaNeutra, BarraSuperior } from '../componentes/Pantalla.jsx'
 import { Medidor } from '../componentes/Piezas.jsx'
 
@@ -32,7 +32,7 @@ export default function Estudio() {
               </span>
               <h2 className="tarjeta-mundo__nombre">{textos.chipMundo(n)}</h2>
               <span className="tarjeta-mundo__cartas">{textos.estudio.cartasDelMundo(hechas, delMundo.length)}</span>
-              <Medidor valor={hechas / delMundo.length} etiqueta={textos.estudio.cartasDelMundo(hechas, delMundo.length)} />
+              <Medidor valor={avanceDelMundo(progreso, delMundo)} etiqueta={textos.estudio.cartasDelMundo(hechas, delMundo.length)} />
               <span className="tarjeta-mundo__juegos">
                 <Enlace a={`/estudio/${n}`} className="pildora pildora--pequena">
                   {textos.verbPop.quiz}

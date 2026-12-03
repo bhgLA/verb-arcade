@@ -9,6 +9,7 @@ import {
   crearPreguntaEstudio,
   registrarRespuesta,
   contarDesbloqueadas,
+  avanceDelMundo,
   pistaDe,
 } from '../motor/estudio.js'
 import { useMenosMovimiento } from '../movimiento.js'
@@ -123,7 +124,7 @@ function Ronda({ mundo, alTerminar }) {
     <>
       <span className="vp__cartas">{textos.estudio.pregunta(preguntaActual(s), s.cfg.preguntasEstudio)}</span>
       <span className="vp__cartas">{textos.estudio.cartasDelMundo(hechas, delMundo.length)}</span>
-      <Medidor valor={hechas / delMundo.length} etiqueta={textos.nav.cartas} ancho={240} />
+      <Medidor valor={avanceDelMundo(progreso, delMundo)} etiqueta={textos.nav.cartas} ancho={240} />
     </>
   )
 

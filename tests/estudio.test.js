@@ -11,11 +11,12 @@ import {
   crearPreguntaEstudio,
   contarDesbloqueadas,
   completaElMundo,
+  avanceDelMundo,
   pistaDe,
 } from '../src/motor/estudio.js'
 import { crearAleatorio } from '../src/motor/aleatorio.js'
 import { normalizar } from '../src/motor/preguntas.js'
-import { ACIERTOS_PARA_CARTA, OPCIONES_POR_TIPO } from '../src/motor/config.js'
+import { ACIERTOS_PARA_CARTA, OPCIONES_POR_TIPO, VERBOS_EN_FOCO } from '../src/motor/config.js'
 
 const { verbs: VERBOS } = JSON.parse(readFileSync(new URL('../src/contenido/verbos.json', import.meta.url), 'utf8'))
 const delMundo = (n) => VERBOS.filter((v) => v.world === n)
@@ -104,18 +105,36 @@ describe('desbloqueo de cartas', () => {
 })
 
 describe('elección de verbos', () => {
-  test('da prioridad al verbo con menos aciertos', () => {
+  test('practica los verbos sin carta que más aciertos llevan', () => {
     const verbos = delMundo(1)
-    const p = Object.fromEntries(verbos.map((v) => [v.verb, { aciertos: 2, fallos: 0, desbloqueada: false }]))
-    p.go = { aciertos: 0, fallos: 4, desbloqueada: false }
-    for (let s = 0; s < 20; s++) assert.equal(elegirVerbo(verbos, p, 'say', crearAleatorio(s)).verb, 'go')
+    const p = {}
+    const [a, b, c] = verbos.slice(5, 8)
+    p[a.verb] = { aciertos: 2, fallos: 0, desbloqueada: false }
+    p[b.verb] = { aciertos: 1, fallos: 3, desbloqueada: false }
+    p[c.verb] = { aciertos: 1, fallos: 0, desbloqueada: false }
+    p[verbos[0].verb] = { aciertos: 5, fallos: 0, desbloqueada: true }
+    const foco = [a.verb, b.verb, c.verb]
+    for (let s = 0; s < 30; s++) assert.ok(foco.includes(elegirVerbo(verbos, p, null, crearAleatorio(s)).verb))
   })
 
-  test('nunca repite el anterior, aunque sea el de menos aciertos', () => {
+  test('sin aciertos, el grupo son los primeros verbos de la lista', () => {
     const verbos = delMundo(1)
-    const p = Object.fromEntries(verbos.map((v) => [v.verb, { aciertos: 2, fallos: 0, desbloqueada: false }]))
+    const foco = verbos.slice(0, VERBOS_EN_FOCO).map((v) => v.verb)
+    for (let s = 0; s < 30; s++) assert.ok(foco.includes(elegirVerbo(verbos, {}, null, crearAleatorio(s)).verb))
+  })
+
+  test('nunca repite el anterior, aunque sea el único pendiente', () => {
+    const verbos = delMundo(1)
+    const p = Object.fromEntries(verbos.map((v) => [v.verb, { aciertos: 3, fallos: 0, desbloqueada: true }]))
     p.go = { aciertos: 0, fallos: 4, desbloqueada: false }
     for (let s = 0; s < 20; s++) assert.notEqual(elegirVerbo(verbos, p, 'go', crearAleatorio(s)).verb, 'go')
+  })
+
+  test('con todas las cartas hechas, repasa los de menos aciertos', () => {
+    const verbos = delMundo(1)
+    const p = Object.fromEntries(verbos.map((v) => [v.verb, { aciertos: 5, fallos: 0, desbloqueada: true }]))
+    p.go = { aciertos: 3, fallos: 0, desbloqueada: true }
+    for (let s = 0; s < 20; s++) assert.equal(elegirVerbo(verbos, p, 'say', crearAleatorio(s)).verb, 'go')
   })
 
   test('con un solo verbo lo devuelve', () => {
@@ -123,34 +142,48 @@ describe('elección de verbos', () => {
     assert.equal(elegirVerbo(uno, {}, uno[0].verb, crearAleatorio(1)).verb, uno[0].verb)
   })
 
-  test('sesiones largas en los 10 mundos: nunca el mismo verbo seguido y siempre de los de menos aciertos', () => {
+  test('sesiones largas en los 10 mundos: nunca el mismo verbo seguido y siempre del grupo si se puede', () => {
     for (const n of MUNDOS) {
       const verbos = delMundo(n)
       const rng = crearAleatorio(`sesion-${n}`)
       let p = {}
       let anterior = null
       for (let i = 0; i < 300; i++) {
+        const aciertos = (x) => progresoDe(p, x.verb).aciertos
+        const foco = verbos
+          .filter((x) => !progresoDe(p, x.verb).desbloqueada)
+          .sort((x, y) => aciertos(y) - aciertos(x))
+          .slice(0, VERBOS_EN_FOCO)
+          .filter((x) => x.verb !== anterior)
         const v = elegirVerbo(verbos, p, anterior, rng)
         assert.notEqual(v.verb, anterior, `mundo ${n}, pregunta ${i}`)
-        const minimo = Math.min(...verbos.filter((x) => x.verb !== anterior).map((x) => progresoDe(p, x.verb).aciertos))
-        assert.equal(progresoDe(p, v.verb).aciertos, minimo)
+        if (foco.length) assert.ok(foco.includes(v), `mundo ${n}, pregunta ${i}`)
         p = registrarRespuesta(p, v.verb, rng() < 0.6).progreso
         anterior = v.verb
       }
+      assert.equal(contarDesbloqueadas(p, verbos), 10)
     }
   })
 
-  test('acertándolo todo, 30 preguntas desbloquean las 10 cartas del mundo', () => {
-    const verbos = delMundo(3)
-    const rng = crearAleatorio(7)
-    let p = {}
-    let anterior = null
-    for (let i = 0; i < 30; i++) {
-      const v = elegirVerbo(verbos, p, anterior, rng)
-      p = registrarRespuesta(p, v.verb, true).progreso
-      anterior = v.verb
+  test('acertándolo todo, las cartas salen una a una y el mundo se completa en pocas más de 30', () => {
+    for (const n of MUNDOS) {
+      const verbos = delMundo(n)
+      const rng = crearAleatorio(`todo-${n}`)
+      let p = {}
+      let anterior = null
+      const cartaEn = []
+      for (let i = 1; contarDesbloqueadas(p, verbos) < 10; i++) {
+        assert.ok(i <= 36, `mundo ${n}: demasiadas preguntas`)
+        const v = elegirVerbo(verbos, p, anterior, rng)
+        const r = registrarRespuesta(p, v.verb, true)
+        if (r.desbloqueadaAhora) cartaEn.push(i)
+        p = r.progreso
+        anterior = v.verb
+      }
+      assert.ok(cartaEn[0] <= 7, `mundo ${n}: primera carta en la pregunta ${cartaEn[0]}`)
+      // En la primera ronda de Verb Pop (10 preguntas) ya hay al menos una carta.
+      assert.ok(cartaEn.filter((i) => i <= 10).length >= 1)
     }
-    assert.equal(contarDesbloqueadas(p, verbos), 10)
   })
 })
 
@@ -186,5 +219,26 @@ describe('preguntas de estudio', () => {
         assert.notEqual(descartar, p.correcta)
       }
     }
+  })
+})
+
+describe('avance del mundo', () => {
+  test('cuenta aciertos parciales, con tope por carta', () => {
+    const verbos = delMundo(1)
+    const total = verbos.length * ACIERTOS_PARA_CARTA
+    assert.equal(avanceDelMundo({}, verbos), 0)
+    let p = registrarRespuesta({}, verbos[0].verb, true).progreso
+    assert.equal(avanceDelMundo(p, verbos), 1 / total)
+    p = registrarRespuesta(p, verbos[0].verb, false).progreso
+    assert.equal(avanceDelMundo(p, verbos), 1 / total)
+    p = { ...p, [verbos[1].verb]: { aciertos: 9, fallos: 0, desbloqueada: true } }
+    assert.equal(avanceDelMundo(p, verbos), (1 + ACIERTOS_PARA_CARTA) / total)
+  })
+
+  test('todas las cartas desbloqueadas es 1, y un mundo vacío es 0', () => {
+    const verbos = delMundo(2)
+    const p = Object.fromEntries(verbos.map((v) => [v.verb, { aciertos: 0, fallos: 0, desbloqueada: true }]))
+    assert.equal(avanceDelMundo(p, verbos), 1)
+    assert.equal(avanceDelMundo(p, []), 0)
   })
 })
