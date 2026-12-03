@@ -7,7 +7,7 @@ import { leerApodo, cambiarApodo, elegirApodo } from './apodo.js'
 import { leerClase } from './clase.js'
 import { leer, guardar } from './almacen.js'
 import { JUEGOS } from '../motor/config.js'
-import { semanaISO, diaMadrid } from '../motor/semana.js'
+import { semanaISO } from '../motor/semana.js'
 
 // Lo mejor que el servidor ya aceptó esta semana, para no gastar intentos del
 // límite diario en partidas que no cambian nada: { semana, puntos, clase, nick }.
@@ -20,13 +20,10 @@ function registroDeLaSemana(juego, semana) {
   return e
 }
 
-// El servidor solo cambia apodo y clase dentro de submit_score. Si el niño cambia
-// cualquiera de los dos y no se ha podido reenviar, queda esta marca ("perfil
-// pendiente") y la próxima partida se envía aunque no mejore.
+// Apodo y clase llegan al servidor con update_profile, al momento. Si esa llamada
+// falla (sin red, por ejemplo), queda esta marca ("perfil pendiente") y la próxima
+// partida se envía con submit_score aunque no mejore.
 const clavePendiente = (juego) => `perfilPendiente:${juego}`
-// Día (Madrid) del último reenvío inmediato, compartido entre apodo y clase:
-// solo el primer cambio del día se reenvía al momento.
-const CLAVE_REENVIO = 'perfilReenviado'
 
 function hayPendiente(juego, registro, clase) {
   if (leer(clavePendiente(juego)) === true) return true
@@ -77,9 +74,9 @@ export async function enviarPuntuacion(juego, puntos) {
 
 // Tras cambiar de apodo o de clase. Solo afecta a los juegos con puntuación esta
 // semana; en los demás, el perfil nuevo saldrá con el primer envío.
-// Primer cambio del día: se reenvía al momento la mejor puntuación ya enviada (el
-// servidor se queda con la mayor y no mueve el desempate). Siguientes cambios del
-// día, o si el reenvío falla: queda pendiente para la próxima partida de Challenge.
+// Una llamada a update_profile cambia apodo y clase en las filas de la semana de
+// todos los juegos, sin tocar la puntuación ni gastar intento. Si falla, todos
+// quedan pendientes para la próxima partida de Challenge.
 // Devuelve { reenviados: [juego], pendientes: [juego] }.
 export async function avisarCambioPerfil() {
   const semana = semanaISO()
@@ -87,18 +84,20 @@ export async function avisarCambioPerfil() {
   for (const j of juegos) guardar(clavePendiente(j), true)
   if (juegos.length === 0) return { reenviados: [], pendientes: [] }
 
-  const hoy = diaMadrid()
-  if (leer(CLAVE_REENVIO) === hoy) return { reenviados: [], pendientes: juegos }
-  guardar(CLAVE_REENVIO, hoy)
+  const nick = leerApodo()
+  const clase = leerClase()
+  const r = await llamarRpc('update_profile', {
+    p_player_id: idJugador(),
+    p_nick: nick,
+    p_class_code: clase ?? '',
+  })
+  if (!r.ok) return { reenviados: [], pendientes: juegos }
 
-  const reenviados = []
-  const pendientes = []
   for (const j of juegos) {
-    await enviarPuntuacion(j, registroDeLaSemana(j, semana).puntos)
-    if (leer(clavePendiente(j)) === true) pendientes.push(j)
-    else reenviados.push(j)
+    guardar(clavePendiente(j), false)
+    guardar(claveEnviado(j), { ...registroDeLaSemana(j, semana), clase, nick })
   }
-  return { reenviados, pendientes }
+  return { reenviados: juegos, pendientes: [] }
 }
 
 // Primer uso de Challenge: guarda el apodo elegido (pone la marca apodoElegido al

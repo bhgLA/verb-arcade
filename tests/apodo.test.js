@@ -14,6 +14,7 @@ import { aEstado, cargarVista, VISTA } from '../src/componentes/ranking/estado.j
 import { SelectorApodo } from '../src/componentes/ranking/SelectorApodo.js'
 import { CuerpoRanking } from '../src/componentes/ranking/CuerpoRanking.js'
 import { semanaISO, diaMadrid } from '../src/motor/semana.js'
+import { idJugador } from '../src/datos/jugador.js'
 
 const SCHEMA = readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8')
 const LISTAS = JSON.parse(readFileSync(new URL('../src/contenido/apodos.json', import.meta.url), 'utf8'))
@@ -37,6 +38,7 @@ const poner = (clave, valor) => almacen.setItem(`verb-arcade:${clave}`, JSON.str
 const sacar = (clave) => JSON.parse(almacen.getItem(`verb-arcade:${clave}`))
 const error = (mensaje) => () => new Response(JSON.stringify({ message: mensaje }), { status: 400 })
 const envios = () => llamadas.filter((l) => l.funcion === 'submit_score')
+const perfiles = () => llamadas.filter((l) => l.funcion === 'update_profile')
 
 beforeEach(() => {
   configurarSupabase({ url: 'https://prueba.invalid', clave: 'sb_publishable_prueba' })
@@ -109,31 +111,60 @@ describe('el cambio de apodo llega al servidor', () => {
     assert.equal(llamadas.length, 0)
   })
 
-  test('primer cambio del día: reenvía la mejor puntuación con el apodo nuevo', async () => {
-    poner('enviado:verb_pop', { semana: semana(), puntos: 3200, clase: null })
+  test('cambio de apodo: update_profile con el apodo nuevo, sin enviar puntuación', async () => {
+    poner('enviado:verb_pop', { semana: semana(), puntos: 3200, clase: null, nick: 'BraveFox12' })
     poner('apodo', 'BraveFox12')
     elegirApodo('Magic', 'Owl')
     assert.deepEqual(await avisarCambioPerfil(), { reenviados: ['verb_pop'], pendientes: [] })
-    assert.equal(envios().length, 1)
-    assert.equal(envios()[0].args.p_nick, 'MagicOwl12')
-    assert.equal(envios()[0].args.p_score, 3200)
+    assert.equal(envios().length, 0)
+    assert.equal(perfiles().length, 1)
+    assert.deepEqual(perfiles()[0].args, { p_player_id: idJugador(), p_nick: 'MagicOwl12', p_class_code: '' })
+    assert.equal(sacar('perfilPendiente:verb_pop'), false)
+    assert.deepEqual(sacar('enviado:verb_pop'), { semana: semana(), puntos: 3200, clase: null, nick: 'MagicOwl12' })
+  })
+
+  test('cada cambio llega al momento, también el segundo del día', async () => {
+    poner('enviado:verb_pop', { semana: semana(), puntos: 3200, clase: null })
+    await avisarCambioPerfil()
+    // Una marca de la versión anterior no frena nada.
+    poner('perfilReenviado', diaMadrid())
+    llamadas = []
+    elegirApodo('Magic', 'Owl')
+    assert.deepEqual(await avisarCambioPerfil(), { reenviados: ['verb_pop'], pendientes: [] })
+    assert.equal(perfiles().length, 1)
     assert.equal(sacar('perfilPendiente:verb_pop'), false)
   })
 
-  test('segundo cambio del mismo día: queda pendiente y no llama al servidor', async () => {
-    poner('enviado:verb_pop', { semana: semana(), puntos: 3200, clase: null })
-    await avisarCambioPerfil()
-    llamadas = []
-    assert.deepEqual(await avisarCambioPerfil(), { reenviados: [], pendientes: ['verb_pop'] })
-    assert.equal(llamadas.length, 0)
-    assert.equal(sacar('perfilPendiente:verb_pop'), true)
+  test('si update_profile falla queda pendiente y no se toca lo guardado', async () => {
+    const antes = { semana: semana(), puntos: 3200, clase: null, nick: 'BraveFox12' }
+    poner('enviado:verb_pop', antes)
+    elegirApodo('Magic', 'Owl')
+    for (const r of [error('unknown class'), () => new Response(null, { status: 503 })]) {
+      responder = r
+      assert.deepEqual(await avisarCambioPerfil(), { reenviados: [], pendientes: ['verb_pop'] })
+      assert.equal(sacar('perfilPendiente:verb_pop'), true)
+      assert.deepEqual(sacar('enviado:verb_pop'), antes)
+    }
   })
 
-  test('si el reenvío falla queda pendiente', async () => {
+  test('sin la función en el servidor (404) queda pendiente para la próxima partida', async () => {
     poner('enviado:verb_pop', { semana: semana(), puntos: 3200, clase: null })
-    responder = error('too fast')
+    responder = () => new Response(JSON.stringify({ message: 'Could not find the function' }), { status: 404 })
     assert.deepEqual(await avisarCambioPerfil(), { reenviados: [], pendientes: ['verb_pop'] })
-    assert.equal(sacar('perfilPendiente:verb_pop'), true)
+    responder = () => new Response(null, { status: 204 })
+    assert.deepEqual(await enviarPuntuacion('verb_pop', 900), { ok: true, enviada: false })
+    assert.equal(envios().length, 1)
+    assert.equal(sacar('perfilPendiente:verb_pop'), false)
+  })
+
+  test('con puntuación en varios juegos: una sola llamada los cubre todos', async () => {
+    poner('enviado:verb_pop', { semana: semana(), puntos: 3200, clase: null })
+    poner('enviado:mimica', { semana: semana(), puntos: 800, clase: null })
+    guardarClase('CLASE1')
+    assert.deepEqual(await avisarCambioPerfil(), { reenviados: ['verb_pop', 'mimica'], pendientes: [] })
+    assert.equal(llamadas.length, 1)
+    assert.equal(sacar('enviado:mimica').clase, 'CLASE1')
+    assert.equal(sacar('enviado:mimica').puntos, 800)
   })
 
   test('pendiente: la próxima partida envía aunque no mejore y no baja la mejor guardada', async () => {
@@ -212,35 +243,40 @@ describe('perfil pendiente: apodo y clase', () => {
     assert.equal(envios()[0].args.p_class_code, '')
   })
 
-  test('el reenvío lleva la clase guardada ahora y la mejor puntuación', async () => {
-    poner('enviado:verb_pop', registro())
+  test('meter la clase justo después de jugar: llega al momento, sin gastar intento', async () => {
+    // Lo que pasó en clase: la partida se acaba de enviar y el código se guarda enseguida.
+    await enviarPuntuacion('verb_pop', 3200)
     guardarClase('CLASE1')
     assert.deepEqual(await avisarCambioPerfil(), { reenviados: ['verb_pop'], pendientes: [] })
-    assert.equal(envios()[0].args.p_class_code, 'CLASE1')
-    assert.equal(envios()[0].args.p_score, 3200)
+    assert.equal(envios().length, 1)
+    assert.equal(perfiles().length, 1)
+    assert.equal(perfiles()[0].args.p_class_code, 'CLASE1')
     assert.equal(sacar('enviado:verb_pop').clase, 'CLASE1')
+    assert.equal(sacar('enviado:verb_pop').puntos, 3200)
+    // Sin nada pendiente, otra partida peor no gasta envío.
+    llamadas = []
+    assert.deepEqual(await enviarPuntuacion('verb_pop', 500), { ok: true, enviada: false })
+    assert.equal(llamadas.length, 0)
   })
 
-  test('Remove: el reenvío lleva el código vacío', async () => {
+  test('Remove: update_profile lleva el código vacío', async () => {
     guardarClase('CLASE1')
     poner('enviado:verb_pop', registro({ clase: 'CLASE1' }))
     guardarClase('')
     await avisarCambioPerfil()
-    assert.equal(envios()[0].args.p_class_code, '')
+    assert.equal(perfiles()[0].args.p_class_code, '')
+    assert.equal(sacar('enviado:verb_pop').clase, null)
   })
 
-  test('cambiar solo la clase marca pendiente igual que cambiar el apodo', async () => {
+  test('cambiar solo la clase sin conexión marca pendiente igual que cambiar el apodo', async () => {
     poner('enviado:verb_pop', registro())
-    poner('perfilReenviado', null)
-    // Se gasta el reenvío del día con un cambio de clase...
     guardarClase('CLASE1')
-    await avisarCambioPerfil()
-    // ...y el siguiente cambio, también solo de clase, queda pendiente sin llamar al servidor.
+    responder = () => new Response(null, { status: 503 })
+    assert.deepEqual(await avisarCambioPerfil(), { reenviados: [], pendientes: ['verb_pop'] })
+    assert.equal(sacar('perfilPendiente:verb_pop'), true)
+    responder = () => new Response(null, { status: 204 })
     llamadas = []
     guardarClase('')
-    assert.deepEqual(await avisarCambioPerfil(), { reenviados: [], pendientes: ['verb_pop'] })
-    assert.equal(llamadas.length, 0)
-    assert.equal(sacar('perfilPendiente:verb_pop'), true)
 
     // La próxima partida envía aunque no mejore, con la clase de ahora, y no baja la mejor.
     assert.deepEqual(await enviarPuntuacion('verb_pop', 500), { ok: true, enviada: false })
@@ -250,25 +286,16 @@ describe('perfil pendiente: apodo y clase', () => {
     assert.equal(sacar('perfilPendiente:verb_pop'), false)
   })
 
-  test('el contador del día se comparte: apodo primero, clase después', async () => {
+  test('apodo y clase el mismo día: los dos llegan al momento', async () => {
     poner('enviado:verb_pop', registro())
     poner('apodo', 'BraveFox12')
     elegirApodo('Magic', 'Owl')
     assert.deepEqual(await avisarCambioPerfil(), { reenviados: ['verb_pop'], pendientes: [] })
-    llamadas = []
-    guardarClase('CLASE1')
-    assert.deepEqual(await avisarCambioPerfil(), { reenviados: [], pendientes: ['verb_pop'] })
-    assert.equal(llamadas.length, 0)
-  })
-
-  test('el contador del día se comparte: clase primero, apodo después', async () => {
-    poner('enviado:verb_pop', registro())
     guardarClase('CLASE1')
     assert.deepEqual(await avisarCambioPerfil(), { reenviados: ['verb_pop'], pendientes: [] })
-    llamadas = []
-    elegirApodo('Magic', 'Owl')
-    assert.deepEqual(await avisarCambioPerfil(), { reenviados: [], pendientes: ['verb_pop'] })
-    assert.equal(llamadas.length, 0)
+    assert.equal(perfiles().length, 2)
+    assert.deepEqual(perfiles()[1].args, { p_player_id: idJugador(), p_nick: 'MagicOwl12', p_class_code: 'CLASE1' })
+    assert.equal(envios().length, 0)
   })
 
   test('sin nada enviado esta semana, cambiar de clase no manda nada', async () => {
@@ -344,16 +371,15 @@ describe('primer uso de Challenge: Start con el apodo', () => {
     poner('enviado:verb_pop', { semana: semanaISO(), puntos: 3200, clase: null })
     const r = await confirmarPrimerApodo('Magic', 'Owl')
     assert.deepEqual(r, { apodo: 'MagicOwl12', reenviados: ['verb_pop'], pendientes: [] })
-    assert.equal(envios()[0].args.p_nick, 'MagicOwl12')
-    assert.equal(envios()[0].args.p_score, 3200)
+    assert.equal(perfiles()[0].args.p_nick, 'MagicOwl12')
+    assert.equal(envios().length, 0)
   })
 
-  test('si ya hubo un cambio hoy, queda pendiente para la próxima partida', async () => {
+  test('si update_profile falla, queda pendiente para la próxima partida', async () => {
     poner('apodo', 'BraveFox12')
     poner('enviado:verb_pop', { semana: semanaISO(), puntos: 3200, clase: null })
-    poner('perfilReenviado', diaMadrid())
+    responder = () => new Response(null, { status: 503 })
     assert.deepEqual(await confirmarPrimerApodo('Magic', 'Owl'), { apodo: 'MagicOwl12', reenviados: [], pendientes: ['verb_pop'] })
-    assert.equal(llamadas.length, 0)
     assert.equal(sacar('perfilPendiente:verb_pop'), true)
   })
 

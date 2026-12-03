@@ -2,6 +2,7 @@
 -- y un id aleatorio guardado en el navegador.
 -- v2 (15 nov 2026): límite diario de intentos, class_code en mayúsculas y fuera del ranking general,
 -- REVOKE explícito de acceso directo, search_path (con pg_temp al final) en TODAS las funciones, función de purga (8 semanas).
+-- v3 (3 dic 2026): update_profile, para cambiar apodo o clase sin gastar intento.
 -- Se puede pegar entero varias veces (idempotente), también sobre la v1.
 -- La purga automática con pg_cron va aparte: schema_purga_cron.sql (ejecutar después de activar pg_cron).
 
@@ -181,6 +182,37 @@ begin
   end loop;
 end $$;
 
+-- Cambio de apodo o de clase sin enviar puntuación. No cuenta como intento ni espera los 20 s
+-- de submit_score: no hay puntuación nueva, solo se corrige el perfil de las filas que ya existen.
+-- Toca las filas de esta semana del jugador, en todos los juegos. score y updated_at (el desempate)
+-- no cambian. Devuelve cuántas filas ha cambiado (0 si no tenía ninguna o ya estaban así).
+-- Errores posibles: invalid player | invalid nick | invalid class code | unknown class
+create or replace function public.update_profile(
+  p_player_id uuid,
+  p_nick text,
+  p_class_code text
+) returns int
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_class text := nullif(upper(btrim(coalesce(p_class_code, ''))), '');
+  v_n     int;
+begin
+  if p_player_id is null then raise exception 'invalid player'; end if;
+  if p_nick is null or p_nick !~ '^[A-Za-z0-9 _-]{3,20}$' then raise exception 'invalid nick'; end if;
+  if v_class is not null and v_class !~ '^[A-Z0-9]{2,8}$' then raise exception 'invalid class code'; end if;
+  if v_class is not null and not exists (select 1 from classes where code = v_class) then
+    raise exception 'unknown class';
+  end if;
+
+  update verb_scores
+     set nick = p_nick, class_code = v_class
+   where player_id = p_player_id
+     and week = current_week()
+     and (nick is distinct from p_nick or class_code is distinct from v_class);
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+
 -- Purga: puntuaciones de más de 8 semanas e intentos de más de 2 días. La llama pg_cron, nunca el cliente.
 create or replace function public.purge_old() returns void language sql set search_path = public, pg_temp as $$
   delete from public.verb_scores   where created_at < now() - interval '8 weeks';
@@ -194,3 +226,5 @@ grant execute on function public.class_exists(text) to anon;
 grant execute on function public.submit_score(uuid, text, text, text, int) to anon;
 grant execute on function public.get_leaderboard(text, text, text, int) to anon;
 grant execute on function public.current_week() to anon;
+revoke all on function public.update_profile(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.update_profile(uuid, text, text) to anon;
